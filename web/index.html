@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta
+            name="description"
+            content="Ventos do Quadrante: Antigravity - Um jardim de garfos forcantes inspirado em Rayuela de Julio Cortázar"
+        >
+        <title>Ventos do Quadrante: Antigravity</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                background: #08080c;
+                overflow: hidden;
+                font-family: "Consolas", "Monaco", "Courier New", monospace;
+            }
+
+            #gameCanvas {
+                display: block;
+                margin: 0 auto;
+                cursor: crosshair;
+            }
+
+            #loading {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                color: #50c8dc;
+                font-size: 24px;
+                text-align: center;
+                z-index: 100;
+            }
+
+            #loading.hidden {
+                display: none;
+            }
+
+            .instructions {
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                color: rgba(255, 255, 255, 0.3);
+                font-size: 14px;
+                text-align: center;
+                pointer-events: none;
+                z-index: 10;
+            }
+
+            @keyframes pulse {
+                0%, 100% {
+                    opacity: 0.5;
+                }
+                50% {
+                    opacity: 1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div id="loading">
+            <div style="animation: pulse 2s infinite">
+                ✧ Carregando Rayuela... ✧
+            </div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div class="instructions">
+            [Click Esquerdo] Atrai • [Click Direito] Repele • [R] Reiniciar •
+            [M] Som
+        </div>
+
+        <script>
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // VENTOS DO QUADRANTE: ANTIGRAVITY - Versão JavaScript
+            // Um Jardim de Garfos Forcantes inspirado em Rayuela de Julio Cortázar
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            const canvas = document.getElementById(
+                "gameCanvas",
+            );
+            const ctx = canvas.getContext("2d");
+
+            // Configurações
+            const CONFIG = {
+                width: 1280,
+                height: 720,
+                fps: 60,
+                trailLength: 15,
+                maxObjects: 25,
+            };
+
+            // Cores
+            const COLORS = {
+                voidBlack: "#08080c",
+                compassGray: "#1e1e23",
+                cyanGlow: "#50c8dc",
+                cyanDark: "#28646e",
+                whiteSoft: "#dcdce1",
+                whiteDim: "#78788c",
+                flashColor: "#ffffff",
+                chaosRed: "#b4283c",
+            };
+
+            // Sequência de Rayuela
+            const RAYUELA_SEQUENCE = [
+                73,
+                1,
+                2,
+                116,
+                3,
+                84,
+                4,
+                71,
+                5,
+                81,
+                74,
+                6,
+                7,
+                8,
+                93,
+                68,
+                9,
+                104,
+                10,
+                65,
+                11,
+                136,
+                12,
+                106,
+                13,
+                115,
+                14,
+                114,
+                117,
+                15,
+            ];
+
+            const HOPELESS_WORDS = [
+                "Blurred",
+                "Lost",
+                "Circle",
+                "Behind",
+                "Silence",
+                "Void",
+                "Endless",
+                "Shadow",
+                "Drift",
+                "Fade",
+                "Echo",
+                "Hollow",
+                "Between",
+                "Nothing",
+                "Forever",
+                "Broken",
+                "Falling",
+                "Waiting",
+            ];
+
+            const POETIC_PHRASES = [
+                "O labirinto se abre...",
+                "Encontraste o caminho do Céu",
+                "A Maga te espera do outro lado",
+                "Paris dissolve-se em Buenos Aires",
+                "O acaso não existe",
+                "Tudo se conecta no infinito",
+                "O jogo continua em outro plano",
+                "Rayuela: do Céu à Terra",
+                "Só se perde o que nunca se teve",
+                "O absurdo é a lucidez",
+                "As palavras nunca alcançam",
+                "Blurred faces, lost in time",
+                "The circle never ends",
+                "Drifting through the void",
+                "Os ventos sussurram segredos",
+                "Antigravidade da alma",
+            ];
+
+            const RAINBOW_PHRASES = [
+                "✧ TRANSCENDÊNCIA ALCANÇADA ✧",
+                "★ O INFINITO SE REVELA ★",
+                "◆ ALÉM DO LABIRINTO ◆",
+            ];
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Classe Vector2
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class Vector2 {
+                constructor(x = 0, y = 0) {
+                    this.x = x;
+                    this.y = y;
+                }
+
+                add(v) {
+                    return new Vector2(
+                        this.x + v.x,
+                        this.y + v.y,
+                    );
+                }
+                sub(v) {
+                    return new Vector2(
+                        this.x - v.x,
+                        this.y - v.y,
+                    );
+                }
+                mul(s) {
+                    return new Vector2(this.x * s, this.y * s);
+                }
+                div(s) {
+                    return s !== 0
+                        ? new Vector2(this.x / s, this.y / s)
+                        : new Vector2();
+                }
+
+                magnitude() {
+                    return Math.sqrt(
+                        this.x * this.x + this.y * this.y,
+                    );
+                }
+
+                normalize() {
+                    const mag = this.magnitude();
+                    return mag > 0
+                        ? this.div(mag)
+                        : new Vector2();
+                }
+
+                limit(max) {
+                    if (this.magnitude() > max) {
+                        return this.normalize().mul(max);
+                    }
+                    return new Vector2(this.x, this.y);
+                }
+
+                copy() {
+                    return new Vector2(this.x, this.y);
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Classe FloatingObject
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class FloatingObject {
+                constructor(x, y, type, content) {
+                    this.pos = new Vector2(x, y);
+                    this.vel = new Vector2(
+                        Math.random() - 0.5,
+                        Math.random() - 0.5,
+                    );
+                    this.acc = new Vector2();
+                    this.type = type;
+                    this.content = content;
+                    this.mass = 1.0;
+                    this.friction = 0.995;
+                    this.maxSpeed = 8.0;
+                    this.radius = type === "number" ? 40 : 25;
+                    this.glowPhase = Math.random() * Math.PI *
+                        2;
+                    this.collisionCooldown = 0;
+                    this.chaosMode = false;
+                    this.chaosTimer = 0;
+                    this.trail = [];
+                    this.trailColor = type === "number"
+                        ? COLORS.cyanGlow
+                        : COLORS.whiteDim;
+                    this.connected = false;
+                    this.rainbowMode = false;
+                    this.rainbowTimer = 0;
+                }
+
+                applyForce(force) {
+                    this.acc = this.acc.add(
+                        force.div(this.mass),
+                    );
+                }
+
+                applyDrift() {
+                    const drift = new Vector2(
+                        (Math.random() - 0.5) * 0.03,
+                        (Math.random() - 0.5) * 0.03,
+                    );
+                    this.applyForce(drift);
+                }
+
+                update(dt) {
+                    // Salva posição para trail
+                    this.trail.push(this.pos.copy());
+                    if (
+                        this.trail.length > CONFIG.trailLength
+                    ) {
+                        this.trail.shift();
+                    }
+
+                    this.applyDrift();
+                    this.vel = this.vel.add(this.acc);
+                    this.vel = this.vel.mul(this.friction);
+                    this.vel = this.vel.limit(this.maxSpeed);
+
+                    if (this.chaosMode) {
+                        this.chaosTimer -= dt;
+                        if (this.chaosTimer <= 0) {
+                            this.chaosMode = false;
+                        }
+                    }
+
+                    if (this.rainbowMode) {
+                        this.rainbowTimer -= dt;
+                        if (this.rainbowTimer <= 0) {
+                            this.rainbowMode = false;
+                        }
+                    }
+
+                    this.pos = this.pos.add(this.vel);
+                    this.acc = new Vector2();
+                    this.glowPhase += 0.05;
+
+                    if (this.collisionCooldown > 0) {
+                        this.collisionCooldown -= dt;
+                    }
+                }
+
+                checkBounds() {
+                    const margin = 10;
+                    if (this.pos.x - this.radius < margin) {
+                        this.pos.x = margin + this.radius;
+                        this.vel.x *= -0.8;
+                    } else if (
+                        this.pos.x + this.radius >
+                            CONFIG.width - margin
+                    ) {
+                        this.pos.x = CONFIG.width - margin -
+                            this.radius;
+                        this.vel.x *= -0.8;
+                    }
+                    if (this.pos.y - this.radius < margin) {
+                        this.pos.y = margin + this.radius;
+                        this.vel.y *= -0.8;
+                    } else if (
+                        this.pos.y + this.radius >
+                            CONFIG.height - margin
+                    ) {
+                        this.pos.y = CONFIG.height - margin -
+                            this.radius;
+                        this.vel.y *= -0.8;
+                    }
+                }
+
+                triggerChaos() {
+                    this.chaosMode = true;
+                    this.chaosTimer = 2.0;
+                    const angle = Math.random() * Math.PI * 2;
+                    const force = 15 + Math.random() * 10;
+                    this.vel = new Vector2(
+                        Math.cos(angle) * force,
+                        Math.sin(angle) * force,
+                    );
+                }
+
+                drawTrail() {
+                    if (this.trail.length < 2) return;
+
+                    for (
+                        let i = 0;
+                        i < this.trail.length - 1;
+                        i++
+                    ) {
+                        const alpha = (i / this.trail.length) *
+                            0.3;
+                        if (alpha < 0.02) continue;
+
+                        const color = this.chaosMode
+                            ? COLORS.chaosRed
+                            : this.trailColor;
+                        const thickness = Math.max(
+                            1,
+                            3 * (i / this.trail.length),
+                        );
+
+                        ctx.beginPath();
+                        ctx.strokeStyle = this.hexToRgba(
+                            color,
+                            alpha,
+                        );
+                        ctx.lineWidth = thickness;
+                        ctx.moveTo(
+                            this.trail[i].x,
+                            this.trail[i].y,
+                        );
+                        ctx.lineTo(
+                            this.trail[i + 1].x,
+                            this.trail[i + 1].y,
+                        );
+                        ctx.stroke();
+                    }
+                }
+
+                hexToRgba(hex, alpha) {
+                    const r = parseInt(hex.slice(1, 3), 16);
+                    const g = parseInt(hex.slice(3, 5), 16);
+                    const b = parseInt(hex.slice(5, 7), 16);
+                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                }
+
+                hueToRgb(hue) {
+                    const h = hue / 60;
+                    const x = Math.floor(
+                        255 * (1 - Math.abs(h % 2 - 1)),
+                    );
+                    if (h < 1) return [255, x, 0];
+                    if (h < 2) return [x, 255, 0];
+                    if (h < 3) return [0, 255, x];
+                    if (h < 4) return [0, x, 255];
+                    if (h < 5) return [x, 0, 255];
+                    return [255, 0, x];
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Classe NumberBubble
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class NumberBubble extends FloatingObject {
+                constructor(x, y, number) {
+                    super(x, y, "number", String(number));
+                    this.number = number;
+                }
+
+                draw() {
+                    this.drawTrail();
+
+                    const glowIntensity = 0.5 +
+                        0.5 * Math.sin(this.glowPhase);
+                    let baseColor;
+
+                    if (this.rainbowMode) {
+                        const hue = (this.glowPhase * 50) % 360;
+                        const rgb = this.hueToRgb(hue);
+                        baseColor = `rgb(${rgb[0]}, ${
+                            rgb[1]
+                        }, ${rgb[2]})`;
+                    } else if (this.chaosMode) {
+                        baseColor = COLORS.chaosRed;
+                    } else if (this.connected) {
+                        baseColor = "#64ffff";
+                    } else {
+                        const r = Math.floor(
+                            40 + (80 - 40) * glowIntensity,
+                        );
+                        const g = Math.floor(
+                            100 + (200 - 100) * glowIntensity,
+                        );
+                        const b = Math.floor(
+                            110 + (220 - 110) * glowIntensity,
+                        );
+                        baseColor = `rgb(${r}, ${g}, ${b})`;
+                    }
+
+                    // Glow circles
+                    for (let i = 3; i > 0; i--) {
+                        const alpha = 0.15 / i;
+                        const radius = this.radius + i * 4;
+                        ctx.beginPath();
+                        ctx.arc(
+                            this.pos.x,
+                            this.pos.y,
+                            radius,
+                            0,
+                            Math.PI * 2,
+                        );
+                        ctx.fillStyle = this.hexToRgba(
+                            baseColor.startsWith("#")
+                                ? baseColor
+                                : this.rgbToHex(baseColor),
+                            alpha,
+                        );
+                        ctx.fill();
+                    }
+
+                    // Main circle
+                    ctx.beginPath();
+                    ctx.arc(
+                        this.pos.x,
+                        this.pos.y,
+                        this.radius,
+                        0,
+                        Math.PI * 2,
+                    );
+                    ctx.strokeStyle = baseColor;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    // Number text
+                    ctx.font =
+                        "24px Consolas, Monaco, monospace";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = this.chaosMode
+                        ? "#ff6464"
+                        : COLORS.whiteSoft;
+                    ctx.fillText(
+                        this.content,
+                        this.pos.x,
+                        this.pos.y,
+                    );
+                }
+
+                rgbToHex(rgb) {
+                    const match = rgb.match(/\d+/g);
+                    if (!match) return "#50c8dc";
+                    const [r, g, b] = match.map(Number);
+                    return "#" +
+                        [r, g, b].map((x) =>
+                            x.toString(16).padStart(2, "0")
+                        ).join("");
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Classe WordRect
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class WordRect extends FloatingObject {
+                constructor(x, y, word) {
+                    super(x, y, "word", word);
+                    this.word = word;
+                    this.width = word.length * 12 + 20;
+                    this.height = 30;
+                    this.radius =
+                        Math.max(this.width, this.height) / 2;
+                    this.trailColor = "#64646e";
+                }
+
+                draw() {
+                    this.drawTrail();
+
+                    const opacity = 0.6 +
+                        0.4 * Math.sin(this.glowPhase);
+                    let borderColor, textColor;
+
+                    if (this.chaosMode) {
+                        borderColor = COLORS.chaosRed;
+                        textColor = "#ff9696";
+                    } else {
+                        const grayVal = Math.floor(
+                            80 + 40 * opacity,
+                        );
+                        borderColor =
+                            `rgb(${grayVal}, ${grayVal}, ${
+                                grayVal + 10
+                            })`;
+                        textColor = COLORS.whiteSoft;
+                    }
+
+                    // Background
+                    ctx.fillStyle = `rgba(20, 20, 25, ${
+                        0.4 * opacity
+                    })`;
+                    ctx.fillRect(
+                        this.pos.x - this.width / 2,
+                        this.pos.y - this.height / 2,
+                        this.width,
+                        this.height,
+                    );
+
+                    // Border
+                    ctx.strokeStyle = borderColor;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(
+                        this.pos.x - this.width / 2,
+                        this.pos.y - this.height / 2,
+                        this.width,
+                        this.height,
+                    );
+
+                    // Text
+                    ctx.font =
+                        "16px Consolas, Monaco, monospace";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = textColor;
+                    ctx.fillText(
+                        this.word,
+                        this.pos.x,
+                        this.pos.y,
+                    );
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Sistema de Vento
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class WindForce {
+                constructor() {
+                    this.pos = new Vector2();
+                    this.radius = 200;
+                    this.strength = 0.5;
+                    this.mode = null;
+                    this.particles = [];
+                }
+
+                update(mousePos, mouseButtons) {
+                    this.pos = new Vector2(
+                        mousePos.x,
+                        mousePos.y,
+                    );
+
+                    if (mouseButtons.left) {
+                        this.mode = "attract";
+                        this.strength = 0.8;
+                    } else if (mouseButtons.right) {
+                        this.mode = "repel";
+                        this.strength = 1.2;
+                    } else {
+                        this.mode = null;
+                    }
+
+                    this.updateParticles();
+                }
+
+                updateParticles() {
+                    if (this.mode) {
+                        for (let i = 0; i < 2; i++) {
+                            const angle = Math.random() *
+                                Math.PI * 2;
+                            const distance = 30 +
+                                Math.random() *
+                                    (this.radius - 30);
+                            this.particles.push({
+                                pos: new Vector2(
+                                    this.pos.x +
+                                        Math.cos(angle) *
+                                            distance,
+                                    this.pos.y +
+                                        Math.sin(angle) *
+                                            distance,
+                                ),
+                                life: 0.5 + Math.random() * 0.5,
+                                maxLife: 0.5 +
+                                    Math.random() * 0.5,
+                                size: 2 + Math.random() * 2,
+                            });
+                        }
+                    }
+
+                    this.particles = this.particles.filter(
+                        (p) => {
+                            p.life -= 0.016;
+                            if (this.mode === "attract") {
+                                const dir = this.pos.sub(p.pos)
+                                    .normalize();
+                                p.pos = p.pos.add(dir.mul(4));
+                            } else if (this.mode === "repel") {
+                                const dir = p.pos.sub(this.pos)
+                                    .normalize();
+                                p.pos = p.pos.add(dir.mul(5));
+                            }
+                            return p.life > 0;
+                        },
+                    );
+
+                    if (this.particles.length > 100) {
+                        this.particles = this.particles.slice(
+                            -100,
+                        );
+                    }
+                }
+
+                applyToObject(obj) {
+                    if (!this.mode) return;
+
+                    const direction = obj.pos.sub(this.pos);
+                    const distance = direction.magnitude();
+
+                    if (
+                        distance < this.radius && distance > 0
+                    ) {
+                        const forceMag = this.strength *
+                            Math.pow(
+                                1 - distance / this.radius,
+                                2,
+                            );
+                        const forceDir = direction.normalize();
+
+                        let force;
+                        if (this.mode === "attract") {
+                            force = forceDir.mul(-forceMag);
+                        } else {
+                            force = forceDir.mul(
+                                forceMag * 1.5,
+                            );
+                        }
+                        obj.applyForce(force);
+                    }
+                }
+
+                draw() {
+                    if (!this.mode) return;
+
+                    const color = this.mode === "attract"
+                        ? [60, 120, 180]
+                        : [180, 100, 60];
+
+                    // Particles
+                    this.particles.forEach((p) => {
+                        const alpha = p.life / p.maxLife;
+                        const size = p.size * alpha;
+                        if (size > 0) {
+                            ctx.beginPath();
+                            ctx.arc(
+                                p.pos.x,
+                                p.pos.y,
+                                size,
+                                0,
+                                Math.PI * 2,
+                            );
+                            ctx.fillStyle = `rgba(${
+                                color[0]
+                            }, ${color[1]}, ${color[2]}, ${
+                                alpha * 0.8
+                            })`;
+                            ctx.fill();
+                        }
+                    });
+
+                    // Field circle
+                    ctx.beginPath();
+                    ctx.arc(
+                        this.pos.x,
+                        this.pos.y,
+                        this.radius,
+                        0,
+                        Math.PI * 2,
+                    );
+                    ctx.strokeStyle = `rgba(${color[0]}, ${
+                        color[1]
+                    }, ${color[2]}, 0.15)`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    // Inner circle
+                    ctx.beginPath();
+                    ctx.arc(
+                        this.pos.x,
+                        this.pos.y,
+                        this.radius / 2,
+                        0,
+                        Math.PI * 2,
+                    );
+                    ctx.strokeStyle = `rgba(${color[0]}, ${
+                        color[1]
+                    }, ${color[2]}, 0.08)`;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Efeito Arco-Íris
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class RainbowEffect {
+                constructor() {
+                    this.active = false;
+                    this.timer = 0;
+                    this.duration = 3.0;
+                    this.phase = 0;
+                    this.rings = [];
+                }
+
+                trigger() {
+                    this.active = true;
+                    this.timer = this.duration;
+                    this.phase = 0;
+                    this.rings = [];
+                    for (let i = 0; i < 7; i++) {
+                        this.rings.push({
+                            radius: 0,
+                            maxRadius: 800 + i * 100,
+                            hue: i * 51,
+                            delay: i * 0.1,
+                        });
+                    }
+                }
+
+                update(dt) {
+                    if (!this.active) return;
+
+                    this.timer -= dt;
+                    this.phase += dt;
+
+                    this.rings.forEach((ring) => {
+                        if (this.phase > ring.delay) {
+                            ring.radius = Math.min(
+                                ring.maxRadius,
+                                ring.radius + dt * 500,
+                            );
+                        }
+                    });
+
+                    if (this.timer <= 0) {
+                        this.active = false;
+                    }
+                }
+
+                draw() {
+                    if (!this.active) return;
+
+                    const centerX = CONFIG.width / 2;
+                    const centerY = CONFIG.height / 2;
+                    const alphaMult = Math.min(
+                        1.0,
+                        this.timer / 1.0,
+                    );
+
+                    this.rings.forEach((ring) => {
+                        if (ring.radius > 10) {
+                            const hue =
+                                (ring.hue + this.phase * 100) %
+                                360;
+                            const rgb = this.hueToRgb(hue);
+                            const alpha = 0.4 * alphaMult;
+
+                            ctx.beginPath();
+                            ctx.arc(
+                                centerX,
+                                centerY,
+                                ring.radius,
+                                0,
+                                Math.PI * 2,
+                            );
+                            ctx.strokeStyle = `rgba(${
+                                rgb[0]
+                            }, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+                            ctx.lineWidth = 8;
+                            ctx.stroke();
+                        }
+                    });
+                }
+
+                hueToRgb(hue) {
+                    const h = hue / 60;
+                    const x = Math.floor(
+                        255 * (1 - Math.abs(h % 2 - 1)),
+                    );
+                    if (h < 1) return [255, x, 0];
+                    if (h < 2) return [x, 255, 0];
+                    if (h < 3) return [0, 255, x];
+                    if (h < 4) return [0, x, 255];
+                    if (h < 5) return [x, 0, 255];
+                    return [255, 0, x];
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Rosa dos Ventos
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class CompassRose {
+                constructor(centerX, centerY, size) {
+                    this.centerX = centerX;
+                    this.centerY = centerY;
+                    this.size = size;
+                }
+
+                draw() {
+                    // Circles
+                    for (let i = 0; i < 3; i++) {
+                        const radius = this.size - i * 60;
+                        if (radius > 0) {
+                            ctx.beginPath();
+                            ctx.arc(
+                                this.centerX,
+                                this.centerY,
+                                radius,
+                                0,
+                                Math.PI * 2,
+                            );
+                            ctx.strokeStyle =
+                                COLORS.compassGray;
+                            ctx.lineWidth = 1;
+                            ctx.stroke();
+                        }
+                    }
+
+                    // Directions
+                    const directions = [
+                        [0, -1, "N"],
+                        [0, 1, "S"],
+                        [1, 0, "E"],
+                        [-1, 0, "O"],
+                        [0.707, -0.707, "NE"],
+                        [-0.707, -0.707, "NO"],
+                        [0.707, 0.707, "SE"],
+                        [-0.707, 0.707, "SO"],
+                    ];
+
+                    directions.forEach(([dx, dy, label]) => {
+                        const length = label.length === 1
+                            ? this.size
+                            : this.size * 0.7;
+                        const endX = this.centerX + dx * length;
+                        const endY = this.centerY + dy * length;
+
+                        ctx.beginPath();
+                        ctx.moveTo(this.centerX, this.centerY);
+                        ctx.lineTo(endX, endY);
+                        ctx.strokeStyle = label.length === 1
+                            ? COLORS.compassGray
+                            : "#19191c";
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+
+                        if (label.length === 1) {
+                            ctx.font =
+                                "20px Consolas, Monaco, monospace";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillStyle = "#323237";
+                            ctx.fillText(
+                                label,
+                                this.centerX +
+                                    dx * (length + 20),
+                                this.centerY +
+                                    dy * (length + 20),
+                            );
+                        }
+                    });
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Sistema de Colisão
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class CollisionSystem {
+                constructor(rainbowEffect, soundSystem) {
+                    this.sequenceProgress = 0;
+                    this.flashTimer = 0;
+                    this.phraseTimer = 0;
+                    this.currentPhrase = "";
+                    this.chaosTriggered = false;
+                    this.rainbow = rainbowEffect;
+                    this.sound = soundSystem;
+                    this.comboCount = 0;
+                }
+
+                checkCollisions(objects) {
+                    for (let i = 0; i < objects.length; i++) {
+                        for (
+                            let j = i + 1;
+                            j < objects.length;
+                            j++
+                        ) {
+                            this.resolveCollision(
+                                objects[i],
+                                objects[j],
+                            );
+                        }
+                    }
+                }
+
+                resolveCollision(obj1, obj2) {
+                    const direction = obj2.pos.sub(obj1.pos);
+                    const distance = direction.magnitude();
+                    const minDist = obj1.radius + obj2.radius;
+
+                    if (distance < minDist && distance > 0) {
+                        if (
+                            obj1.type === "number" &&
+                            obj2.type === "number" &&
+                            obj1.collisionCooldown <= 0 &&
+                            obj2.collisionCooldown <= 0
+                        ) {
+                            this.checkSequence(obj1, obj2);
+                            obj1.collisionCooldown = 0.5;
+                            obj2.collisionCooldown = 0.5;
+                        }
+
+                        const overlap = minDist - distance;
+                        const normal = direction.normalize();
+
+                        obj1.pos = obj1.pos.sub(
+                            normal.mul(overlap / 2),
+                        );
+                        obj2.pos = obj2.pos.add(
+                            normal.mul(overlap / 2),
+                        );
+
+                        const relativeVel = obj1.vel.sub(
+                            obj2.vel,
+                        );
+                        const velAlongNormal =
+                            relativeVel.x * normal.x +
+                            relativeVel.y * normal.y;
+
+                        if (velAlongNormal > 0) return;
+
+                        const restitution = 0.7;
+                        const impulse = -(1 + restitution) *
+                            velAlongNormal / 2;
+
+                        obj1.vel = obj1.vel.add(
+                            normal.mul(impulse),
+                        );
+                        obj2.vel = obj2.vel.sub(
+                            normal.mul(impulse),
+                        );
+                    }
+                }
+
+                checkSequence(obj1, obj2) {
+                    if (
+                        !(obj1 instanceof NumberBubble) ||
+                        !(obj2 instanceof NumberBubble)
+                    ) return;
+
+                    const n1 = obj1.number;
+                    const n2 = obj2.number;
+
+                    if (
+                        this.sequenceProgress <
+                            RAYUELA_SEQUENCE.length - 1
+                    ) {
+                        const currentExpected =
+                            RAYUELA_SEQUENCE[
+                                this.sequenceProgress
+                            ];
+                        const nextExpected =
+                            RAYUELA_SEQUENCE[
+                                this.sequenceProgress + 1
+                            ];
+
+                        const set1 = new Set([n1, n2]);
+                        const set2 = new Set([
+                            currentExpected,
+                            nextExpected,
+                        ]);
+
+                        if (
+                            set1.size === set2.size &&
+                            [...set1].every((x) =>
+                                set2.has(x)
+                            )
+                        ) {
+                            // Correct!
+                            this.sequenceProgress++;
+                            this.comboCount++;
+                            this.flashTimer = 0.3;
+                            obj1.connected = true;
+                            obj2.connected = true;
+                            this.currentPhrase =
+                                POETIC_PHRASES[
+                                    Math.floor(
+                                        Math.random() *
+                                            POETIC_PHRASES
+                                                .length,
+                                    )
+                                ];
+                            this.phraseTimer = 3.0;
+                            this.sound.playConnect();
+
+                            if (this.comboCount >= 3) {
+                                this.comboCount = 0;
+                                this.rainbow.trigger();
+                                this.currentPhrase =
+                                    RAINBOW_PHRASES[
+                                        Math.floor(
+                                            Math.random() *
+                                                RAINBOW_PHRASES
+                                                    .length,
+                                        )
+                                    ];
+                                this.phraseTimer = 4.0;
+                                obj1.rainbowMode = true;
+                                obj1.rainbowTimer = 3.0;
+                                obj2.rainbowMode = true;
+                                obj2.rainbowTimer = 3.0;
+                                this.sound.playRainbow();
+                            }
+                        } else if (
+                            RAYUELA_SEQUENCE.slice(0, 10)
+                                .includes(n1) &&
+                            RAYUELA_SEQUENCE.slice(0, 10)
+                                .includes(n2)
+                        ) {
+                            // Wrong order - CHAOS!
+                            this.chaosTriggered = true;
+                            this.comboCount = 0;
+                            this.sound.playChaos();
+                        }
+                    }
+                }
+
+                update(dt, objects) {
+                    if (this.flashTimer > 0) {
+                        this.flashTimer -= dt;
+                    }
+                    if (this.phraseTimer > 0) {
+                        this.phraseTimer -= dt;
+                    }
+
+                    if (this.chaosTriggered) {
+                        objects.forEach((obj) =>
+                            obj.triggerChaos()
+                        );
+                        this.chaosTriggered = false;
+                        this.sequenceProgress = 0;
+                    }
+                }
+
+                drawEffects() {
+                    // Flash
+                    if (this.flashTimer > 0) {
+                        const alpha = 0.4 *
+                            (this.flashTimer / 0.3);
+                        ctx.fillStyle =
+                            `rgba(255, 255, 255, ${alpha})`;
+                        ctx.fillRect(
+                            0,
+                            0,
+                            CONFIG.width,
+                            CONFIG.height,
+                        );
+                    }
+
+                    // Phrase
+                    if (this.phraseTimer > 0) {
+                        const alpha = Math.min(
+                            1,
+                            this.phraseTimer / 0.5,
+                        );
+                        ctx.font =
+                            "32px Consolas, Monaco, monospace";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+
+                        // Shadow
+                        ctx.fillStyle = `rgba(20, 20, 25, ${
+                            alpha * 0.5
+                        })`;
+                        ctx.fillText(
+                            this.currentPhrase,
+                            CONFIG.width / 2 + 2,
+                            CONFIG.height - 98,
+                        );
+
+                        // Text
+                        ctx.fillStyle =
+                            `rgba(80, 200, 220, ${alpha})`;
+                        ctx.fillText(
+                            this.currentPhrase,
+                            CONFIG.width / 2,
+                            CONFIG.height - 100,
+                        );
+                    }
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Sistema de Som
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class SoundSystem {
+                constructor() {
+                    this.enabled = true;
+                    this.audioContext = null;
+                    this.initialized = false;
+                }
+
+                init() {
+                    if (this.initialized) return;
+                    try {
+                        this.audioContext =
+                            new (window.AudioContext ||
+                                window.webkitAudioContext)();
+                        this.initialized = true;
+                    } catch (e) {
+                        console.log("Audio not available");
+                    }
+                }
+
+                playTone(
+                    freq,
+                    duration,
+                    type = "sine",
+                    volume = 0.3,
+                ) {
+                    if (!this.initialized || !this.enabled) {
+                        return;
+                    }
+
+                    const osc = this.audioContext
+                        .createOscillator();
+                    const gain = this.audioContext.createGain();
+
+                    osc.type = type;
+                    osc.frequency.value = freq;
+
+                    gain.gain.setValueAtTime(
+                        volume,
+                        this.audioContext.currentTime,
+                    );
+                    gain.gain.exponentialRampToValueAtTime(
+                        0.01,
+                        this.audioContext.currentTime +
+                            duration,
+                    );
+
+                    osc.connect(gain);
+                    gain.connect(this.audioContext.destination);
+
+                    osc.start();
+                    osc.stop(
+                        this.audioContext.currentTime +
+                            duration,
+                    );
+                }
+
+                playConnect() {
+                    this.playTone(440, 0.2, "sine", 0.2);
+                    setTimeout(
+                        () =>
+                            this.playTone(
+                                554,
+                                0.15,
+                                "sine",
+                                0.15,
+                            ),
+                        100,
+                    );
+                }
+
+                playChaos() {
+                    for (let i = 0; i < 5; i++) {
+                        setTimeout(() => {
+                            this.playTone(
+                                100 + Math.random() * 200,
+                                0.1,
+                                "sawtooth",
+                                0.1,
+                            );
+                        }, i * 50);
+                    }
+                }
+
+                playRainbow() {
+                    const notes = [261, 329, 392, 523];
+                    notes.forEach((freq, i) => {
+                        setTimeout(
+                            () =>
+                                this.playTone(
+                                    freq,
+                                    0.4,
+                                    "sine",
+                                    0.15,
+                                ),
+                            i * 150,
+                        );
+                    });
+                }
+
+                toggle() {
+                    this.enabled = !this.enabled;
+                }
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════════
+            // Game Class
+            // ═══════════════════════════════════════════════════════════════════════════════
+
+            class Game {
+                constructor() {
+                    canvas.width = CONFIG.width;
+                    canvas.height = CONFIG.height;
+
+                    this.soundSystem = new SoundSystem();
+                    this.rainbowEffect = new RainbowEffect();
+                    this.compass = new CompassRose(
+                        CONFIG.width / 2,
+                        CONFIG.height / 2,
+                        250,
+                    );
+                    this.wind = new WindForce();
+                    this.collisionSystem = new CollisionSystem(
+                        this.rainbowEffect,
+                        this.soundSystem,
+                    );
+                    this.objects = [];
+
+                    this.mousePos = new Vector2();
+                    this.mouseButtons = {
+                        left: false,
+                        right: false,
+                    };
+
+                    this.spawnTimer = 0;
+                    this.spawnInterval = 3.0;
+                    this.lastTime = performance.now();
+
+                    this.setupEvents();
+                    this.spawnInitialObjects();
+
+                    document.getElementById("loading").classList
+                        .add("hidden");
+                }
+
+                setupEvents() {
+                    canvas.addEventListener(
+                        "mousemove",
+                        (e) => {
+                            const rect = canvas
+                                .getBoundingClientRect();
+                            const scaleX = canvas.width /
+                                rect.width;
+                            const scaleY = canvas.height /
+                                rect.height;
+                            this.mousePos.x =
+                                (e.clientX - rect.left) *
+                                scaleX;
+                            this.mousePos.y =
+                                (e.clientY - rect.top) * scaleY;
+                        },
+                    );
+
+                    canvas.addEventListener(
+                        "mousedown",
+                        (e) => {
+                            this.soundSystem.init();
+                            if (e.button === 0) {this
+                                    .mouseButtons.left = true;}
+                            if (e.button === 2) {
+                                this.mouseButtons.right = true;
+                            }
+                        },
+                    );
+
+                    canvas.addEventListener("mouseup", (e) => {
+                        if (e.button === 0) {
+                            this.mouseButtons.left = false;
+                        }
+                        if (e.button === 2) {
+                            this.mouseButtons.right = false;
+                        }
+                    });
+
+                    canvas.addEventListener(
+                        "contextmenu",
+                        (e) => e.preventDefault(),
+                    );
+
+                    // Touch support
+                    canvas.addEventListener(
+                        "touchstart",
+                        (e) => {
+                            e.preventDefault();
+                            this.soundSystem.init();
+                            const touch = e.touches[0];
+                            const rect = canvas
+                                .getBoundingClientRect();
+                            const scaleX = canvas.width /
+                                rect.width;
+                            const scaleY = canvas.height /
+                                rect.height;
+                            this.mousePos.x =
+                                (touch.clientX - rect.left) *
+                                scaleX;
+                            this.mousePos.y =
+                                (touch.clientY - rect.top) *
+                                scaleY;
+                            this.mouseButtons.left = true;
+                        },
+                    );
+
+                    canvas.addEventListener(
+                        "touchmove",
+                        (e) => {
+                            e.preventDefault();
+                            const touch = e.touches[0];
+                            const rect = canvas
+                                .getBoundingClientRect();
+                            const scaleX = canvas.width /
+                                rect.width;
+                            const scaleY = canvas.height /
+                                rect.height;
+                            this.mousePos.x =
+                                (touch.clientX - rect.left) *
+                                scaleX;
+                            this.mousePos.y =
+                                (touch.clientY - rect.top) *
+                                scaleY;
+                        },
+                    );
+
+                    canvas.addEventListener("touchend", () => {
+                        this.mouseButtons.left = false;
+                    });
+
+                    document.addEventListener(
+                        "keydown",
+                        (e) => {
+                            if (
+                                e.key === "r" || e.key === "R"
+                            ) {
+                                this.reset();
+                            }
+                            if (
+                                e.key === "m" || e.key === "M"
+                            ) {
+                                this.soundSystem.toggle();
+                            }
+                        },
+                    );
+                }
+
+                spawnInitialObjects() {
+                    const numbersToSpawn = RAYUELA_SEQUENCE
+                        .slice(0, 8);
+
+                    numbersToSpawn.forEach((num, i) => {
+                        const angle =
+                            (i / numbersToSpawn.length) *
+                            Math.PI * 2;
+                        const distance = 100 +
+                            Math.random() * 100;
+                        const x = CONFIG.width / 2 +
+                            Math.cos(angle) * distance;
+                        const y = CONFIG.height / 2 +
+                            Math.sin(angle) * distance;
+                        this.objects.push(
+                            new NumberBubble(x, y, num),
+                        );
+                    });
+
+                    const words = [...HOPELESS_WORDS].sort(() =>
+                        Math.random() - 0.5
+                    ).slice(0, 6);
+                    words.forEach((word) => {
+                        const x = CONFIG.width / 2 +
+                            (Math.random() - 0.5) * 600;
+                        const y = CONFIG.height / 2 +
+                            (Math.random() - 0.5) * 400;
+                        this.objects.push(
+                            new WordRect(x, y, word),
+                        );
+                    });
+                }
+
+                spawnNewObject() {
+                    if (Math.random() < 0.6) {
+                        const existing = this.objects
+                            .filter((o) =>
+                                o instanceof NumberBubble
+                            )
+                            .map((o) => o.number);
+                        const available = RAYUELA_SEQUENCE
+                            .slice(0, 15)
+                            .filter((n) =>
+                                !existing.includes(n)
+                            );
+
+                        if (available.length > 0) {
+                            const num =
+                                available[
+                                    Math.floor(
+                                        Math.random() *
+                                            available.length,
+                                    )
+                                ];
+                            const x = CONFIG.width / 2 +
+                                (Math.random() - 0.5) * 100;
+                            const y = CONFIG.height / 2 +
+                                (Math.random() - 0.5) * 100;
+                            this.objects.push(
+                                new NumberBubble(x, y, num),
+                            );
+                        }
+                    } else {
+                        const word =
+                            HOPELESS_WORDS[
+                                Math.floor(
+                                    Math.random() *
+                                        HOPELESS_WORDS.length,
+                                )
+                            ];
+                        const x = CONFIG.width / 2 +
+                            (Math.random() - 0.5) * 100;
+                        const y = CONFIG.height / 2 +
+                            (Math.random() - 0.5) * 100;
+                        this.objects.push(
+                            new WordRect(x, y, word),
+                        );
+                    }
+
+                    while (
+                        this.objects.length > CONFIG.maxObjects
+                    ) {
+                        const idx = this.objects.findIndex(
+                            (o) => o instanceof WordRect
+                        );
+                        if (idx !== -1) {
+                            this.objects.splice(idx, 1);
+                        } else {
+                            break;
+                        }
+                    }
+                }
+
+                reset() {
+                    this.objects = [];
+                    this.spawnInitialObjects();
+                    this.collisionSystem.sequenceProgress = 0;
+                    this.collisionSystem.comboCount = 0;
+                }
+
+                update(dt) {
+                    this.wind.update(
+                        this.mousePos,
+                        this.mouseButtons,
+                    );
+
+                    this.objects.forEach((obj) => {
+                        this.wind.applyToObject(obj);
+                        obj.update(dt);
+                        obj.checkBounds();
+                    });
+
+                    this.collisionSystem.checkCollisions(
+                        this.objects,
+                    );
+                    this.collisionSystem.update(
+                        dt,
+                        this.objects,
+                    );
+                    this.rainbowEffect.update(dt);
+
+                    this.spawnTimer += dt;
+                    if (this.spawnTimer >= this.spawnInterval) {
+                        this.spawnTimer = 0;
+                        this.spawnNewObject();
+                    }
+                }
+
+                draw() {
+                    // Clear
+                    ctx.fillStyle = COLORS.voidBlack;
+                    ctx.fillRect(
+                        0,
+                        0,
+                        CONFIG.width,
+                        CONFIG.height,
+                    );
+
+                    // Compass
+                    this.compass.draw();
+
+                    // Rainbow effect
+                    this.rainbowEffect.draw();
+
+                    // Objects
+                    this.objects.forEach((obj) => obj.draw());
+
+                    // Wind
+                    this.wind.draw();
+
+                    // Collision effects
+                    this.collisionSystem.drawEffects();
+
+                    // HUD
+                    this.drawHUD();
+                }
+
+                drawHUD() {
+                    // Title
+                    ctx.font =
+                        "14px Consolas, Monaco, monospace";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "#3c3c41";
+                    ctx.fillText(
+                        "VENTOS DO QUADRANTE: ANTIGRAVITY",
+                        20,
+                        25,
+                    );
+
+                    // Progress
+                    ctx.font =
+                        "16px Consolas, Monaco, monospace";
+                    ctx.fillStyle = COLORS.cyanGlow;
+                    ctx.fillText(
+                        `Sequência: ${this.collisionSystem.sequenceProgress}/${
+                            RAYUELA_SEQUENCE.length - 1
+                        }`,
+                        20,
+                        CONFIG.height - 20,
+                    );
+
+                    // Combo
+                    if (this.collisionSystem.comboCount > 0) {
+                        ctx.fillStyle = "#c896ff";
+                        ctx.fillText(
+                            `Combo: ${this.collisionSystem.comboCount}/3`,
+                            20,
+                            CONFIG.height - 60,
+                        );
+                    }
+
+                    // Hint
+                    if (
+                        this.collisionSystem.sequenceProgress <
+                            RAYUELA_SEQUENCE.length - 1
+                    ) {
+                        const next =
+                            RAYUELA_SEQUENCE[
+                                this.collisionSystem
+                                    .sequenceProgress
+                            ];
+                        const after =
+                            RAYUELA_SEQUENCE[
+                                this.collisionSystem
+                                    .sequenceProgress + 1
+                            ];
+                        ctx.fillStyle = COLORS.whiteDim;
+                        ctx.fillText(
+                            `Conectar: ${next} → ${after}`,
+                            20,
+                            CONFIG.height - 40,
+                        );
+                    }
+
+                    // Quote
+                    ctx.textAlign = "right";
+                    ctx.font =
+                        "12px Consolas, Monaco, monospace";
+                    ctx.fillStyle = "#232328";
+                    ctx.fillText(
+                        '"Andávamos sem nos procurar, sabendo que andávamos para nos encontrar."',
+                        CONFIG.width - 20,
+                        25,
+                    );
+
+                    // Sound status
+                    ctx.fillStyle = "#3c3c41";
+                    ctx.fillText(
+                        `Som: ${
+                            this.soundSystem.enabled
+                                ? "ON"
+                                : "OFF"
+                        }`,
+                        CONFIG.width - 20,
+                        CONFIG.height - 20,
+                    );
+                }
+
+                loop() {
+                    const now = performance.now();
+                    const dt = Math.min(
+                        (now - this.lastTime) / 1000,
+                        0.1,
+                    );
+                    this.lastTime = now;
+
+                    this.update(dt);
+                    this.draw();
+
+                    requestAnimationFrame(() => this.loop());
+                }
+
+                start() {
+                    this.loop();
+                }
+            }
+
+            // Start game
+            window.addEventListener("load", () => {
+                const game = new Game();
+                game.start();
+            });
+        </script>
+    </body>
+</html>
